@@ -45,7 +45,15 @@ public class AccesoDispositivoService {
         disponible();
         if (!CriptografiaSesion.valido(token, "du")) throw RechazoDispositivo.invalida();
         var c = em.createQuery("select c from CredencialDispositivo c where c.tokenHash=:hash", CredencialDispositivo.class)
-            .setParameter("hash", CriptografiaSesion.hash(token)).getResultStream().findFirst().orElseThrow(RechazoDispositivo::invalida);
+            .setParameter("hash", CriptografiaSesion.hash(token)).getResultStream().findFirst().orElse(null);
+        if (c == null) {
+            boolean eliminado = !em.createNativeQuery("""
+                select 1 from credencial_dispositivo_perfil_eliminado
+                where token_hash=:hash and vence_en > current_timestamp
+                """).setParameter("hash", CriptografiaSesion.hash(token)).getResultList().isEmpty();
+            if (eliminado) throw new RechazoDispositivo(401, "PERFIL_ELIMINADO", "El perfil fue eliminado.");
+            throw RechazoDispositivo.invalida();
+        }
         validar(c);
         return new Identidad(c.getIdCredencialDispositivo(), c.getDispositivo() == null ? null : c.getDispositivo().getPerfilUsuario().getIdPerfilUsuario());
     }
@@ -132,6 +140,7 @@ public class AccesoDispositivoService {
     }
     @Transactional
     public void limpiarPreparaciones() {
+        em.createNativeQuery("delete from credencial_dispositivo_perfil_eliminado where vence_en <= current_timestamp").executeUpdate();
         em.createQuery("delete from CredencialDispositivo c where c.dispositivo is null and c.preparacionHasta <= :ahora")
             .setParameter("ahora", ahora()).executeUpdate();
     }

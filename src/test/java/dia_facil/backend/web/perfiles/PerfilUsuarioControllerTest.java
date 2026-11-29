@@ -23,6 +23,7 @@ class PerfilUsuarioControllerTest {
     @MockitoBean SesionCuidadorService sesiones;
     @MockitoBean PerfilUsuarioService perfiles;
     @MockitoBean CrearPerfilService creacion;
+    @MockitoBean EliminarPerfilService eliminacion;
     private static final String ACCESS = "a_" + "A".repeat(43);
     private void autenticar(int id) {
         when(sesiones.autenticar(ACCESS)).thenReturn(new SesionCuidadorService.Identidad(1L,
@@ -123,5 +124,21 @@ class PerfilUsuarioControllerTest {
         mvc.perform(get("/api/perfiles/12").header("Authorization", "Bearer " + ACCESS)).andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.codigo").value("SESION_INVALIDA"));
         verifyNoInteractions(perfiles);
+    }
+    @Test void eliminaConIdentidadDelCuidador() throws Exception {
+        autenticar(3);
+        mvc.perform(delete("/api/perfiles/12").param("idCuidador", "999").header("Authorization", "Bearer " + ACCESS))
+            .andExpect(status().isNoContent());
+        verify(eliminacion).eliminar(3, 12);
+    }
+
+    @Test void eliminarConfundePerfilAjenoConAusenteYExigeSesion() throws Exception {
+        mvc.perform(delete("/api/perfiles/12")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(eliminacion);
+
+        autenticar(3);
+        doThrow(RechazoPerfil.noEncontrado()).when(eliminacion).eliminar(3, 12);
+        mvc.perform(delete("/api/perfiles/12").header("Authorization", "Bearer " + ACCESS))
+            .andExpect(status().isNotFound());
     }
 }

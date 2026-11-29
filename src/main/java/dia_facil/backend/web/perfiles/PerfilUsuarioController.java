@@ -4,6 +4,8 @@ import dia_facil.backend.service.auth.SesionCuidadorService.Identidad;
 import dia_facil.backend.service.auth.SesionInvalidada;
 import dia_facil.backend.service.perfiles.PerfilUsuarioService;
 import dia_facil.backend.service.perfiles.CrearPerfilService;
+import dia_facil.backend.service.perfiles.EliminarPerfilService;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import dia_facil.backend.service.perfiles.PerfilResumen;
 import dia_facil.backend.web.perfiles.dto.CrearPerfilRequest;
 import dia_facil.backend.service.perfiles.PoliticaPerfiles;
@@ -23,7 +25,21 @@ import org.springframework.web.bind.annotation.PathVariable;
 public class PerfilUsuarioController {
     private final PerfilUsuarioService perfiles;
     private final CrearPerfilService creacion;
-    public PerfilUsuarioController(PerfilUsuarioService perfiles, CrearPerfilService creacion) { this.perfiles = perfiles; this.creacion = creacion; }
+    private final EliminarPerfilService eliminacion;
+
+    public PerfilUsuarioController(PerfilUsuarioService perfiles, CrearPerfilService creacion, EliminarPerfilService eliminacion) {
+        this.perfiles = perfiles;
+        this.creacion = creacion;
+        this.eliminacion = eliminacion;
+    }
+
+    @DeleteMapping("/{idPerfilUsuario}")
+    public ResponseEntity<Void> eliminar(@AuthenticationPrincipal Identidad identidad,
+            @PathVariable("idPerfilUsuario") Integer idPerfilUsuario) {
+        if (identidad == null) throw new SesionInvalidada(false);
+        eliminacion.eliminar(identidad.cuidador().idCuidador(), idPerfilUsuario);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
 
     @PostMapping(consumes = "application/json")
     public ResponseEntity<PerfilResumen> crear(@AuthenticationPrincipal Identidad identidad, @RequestBody CrearPerfilRequest request) {
