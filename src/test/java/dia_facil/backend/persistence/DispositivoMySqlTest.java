@@ -69,6 +69,31 @@ class DispositivoMySqlTest {
                 assertEquals(403,assertThrows(RechazoDispositivo.class,()->access.salir(cred)).status());
                 tx.executeWithoutResult(txStatus->{em.find(CredencialDispositivo.class,cred).getDispositivo().setEstado(EstadoDispositivo.DESVINCULADO);});assertThrows(RechazoDispositivo.class,()->access.autenticar(token));
                 assertNotNull(access.autenticar(token2).idPerfilUsuario());assertEquals(2,devices.countByPerfilUsuario_IdPerfilUsuarioAndEstado(ids.get(1),EstadoDispositivo.ACTIVO));
+                tm.setDataSource(ds);
+                var eliminar = proxy(new EliminarPerfilService(repos.getRepository(CuidadorRepository.class),
+                    repos.getRepository(PerfilUsuarioRepository.class), em,
+                    new org.springframework.jdbc.core.JdbcTemplate(ds), "dev"), tm);
+                assertThrows(RechazoPerfil.class, () -> eliminar.eliminar(ids.get(0), Integer.MAX_VALUE));
+                tx.executeWithoutResult(status -> {
+                    eliminar.eliminar(ids.get(0), ids.get(1));
+                    status.setRollbackOnly();
+                });
+                assertNotNull(access.autenticar(token2).idPerfilUsuario());
+                eliminar.eliminar(ids.get(0), ids.get(1));
+                assertEquals("PERFIL_ELIMINADO", assertThrows(RechazoDispositivo.class,
+                    () -> access.autenticar(token2)).codigo());
+                assertEquals("PERFIL_ELIMINADO", assertThrows(RechazoDispositivo.class,
+                    () -> access.autenticar(token3)).codigo());
+                assertEquals("VINCULACION_NO_VALIDA", assertThrows(RechazoDispositivo.class,
+                    () -> access.autenticar(token)).codigo());
+                assertEquals("PENDIENTE", access.consultar(reconnectId).estado());
+                assertThrows(RechazoPerfil.class, () -> eliminar.eliminar(ids.get(0), ids.get(1)));
+                tx.executeWithoutResult(status -> {
+                    for (String proof : List.of(token2, token3)) {
+                        em.createNativeQuery("delete from credencial_dispositivo_perfil_eliminado where token_hash=:hash")
+                            .setParameter("hash", dia_facil.backend.service.auth.CriptografiaSesion.hash(proof)).executeUpdate();
+                    }
+                });
             } finally {
                 pool.shutdownNow();assertTrue(pool.awaitTermination(30,TimeUnit.SECONDS));
                 tx.executeWithoutResult(s->{for(Long id:grants)em.createQuery("delete from CredencialDispositivo c where c.idCredencialDispositivo=:id").setParameter("id",id).executeUpdate();

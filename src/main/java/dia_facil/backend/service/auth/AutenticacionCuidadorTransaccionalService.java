@@ -32,6 +32,8 @@ public class AutenticacionCuidadorTransaccionalService {
 
     @Transactional
     public VerificacionConSesion verificarConSesion(String email, String codigo) {
+        cuidadores.findByEmail(email).ifPresent(c -> cuidadores.bloquearParaCrearPerfil(c.getIdCuidador())
+            .orElseThrow(() -> new SesionInvalidada(false)));
         var result = verificarCodigo(email, codigo);
         return new VerificacionConSesion(result, result.estado() == Estado.AUTENTICADO
             ? Objects.requireNonNull(sesiones).emitir(result.idCuidador()) : null);

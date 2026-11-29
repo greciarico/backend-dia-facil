@@ -31,6 +31,15 @@ public class EnvioCodigoAccesoSmtp implements EnvioCodigoAcceso {
 
     @Override
     public void enviar(String email, String codigo) {
+        enviar(email, codigo, "acceso a DiaFácil");
+    }
+
+    @Override
+    public void enviarEliminacion(String email, String codigo) {
+        enviar(email, codigo, "eliminación de tu cuenta de DiaFácil");
+    }
+
+    private void enviar(String email, String codigo, String proposito) {
         var destinatario = direccion(email);
         if (codigo == null || !codigo.matches("[0-9]{6}")) {
             throw new IllegalArgumentException("El OTP debe contener seis digitos");
@@ -40,8 +49,8 @@ public class EnvioCodigoAccesoSmtp implements EnvioCodigoAcceso {
             var helper = new MimeMessageHelper(mensaje, false, StandardCharsets.UTF_8.name());
             helper.setFrom(new InternetAddress(remitente, "DiaFacil", StandardCharsets.UTF_8.name()));
             helper.setTo(destinatario);
-            helper.setSubject("Tu código de acceso a DiaFacil");
-            helper.setText("Tu código de acceso es:\n\n" + codigo
+            helper.setSubject("Tu código de " + proposito);
+            helper.setText("Tu código de " + proposito + " es:\n\n" + codigo
                 + "\n\nEste código vence 10 minutos después de solicitarlo.\n"
                 + "No compartas este código.\n\n"
                 + "Si no solicitaste este correo, puedes ignorarlo.\n", false);
