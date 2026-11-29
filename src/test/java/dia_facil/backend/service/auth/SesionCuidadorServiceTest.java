@@ -28,7 +28,7 @@ class SesionCuidadorServiceTest {
             new CriptografiaSesion(new SecureRandom()), Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofDays(90));
         Fixture() {
             var caregiver = Cuidador.crear("test@example.com", "Grecia"); ReflectionTestUtils.setField(caregiver, "idCuidador", 3);
-            when(carers.findById(3)).thenReturn(Optional.of(caregiver));
+            when(carers.bloquearParaCrearPerfil(3)).thenReturn(Optional.of(caregiver));
             when(sessions.saveAndFlush(any())).thenAnswer(call -> {
                 SesionCuidador s = call.getArgument(0);
                 if (s.getIdSesion() == null) { s.setIdSesion((long) families.size() + 1); families.add(s); }

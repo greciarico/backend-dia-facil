@@ -30,7 +30,7 @@ public class SesionCuidadorService {
     }
     @Transactional(propagation = Propagation.MANDATORY)
     public Concesion emitir(Integer idCuidador) {
-        var cuidador = cuidadores.findById(idCuidador).orElseThrow(() -> new SesionInvalidada(false));
+        var cuidador = cuidadores.bloquearParaCrearPerfil(idCuidador).orElseThrow(() -> new SesionInvalidada(false));
         if (cuidador.getEstado() != EstadoCuidador.ACTIVO) throw new SesionInvalidada(false);
         var now = ahora();
         var sesion = sesiones.saveAndFlush(SesionCuidador.crear(cuidador, now, menor(now.plus(idleTtl), now.plus(absoluteTtl)), now.plus(absoluteTtl)));

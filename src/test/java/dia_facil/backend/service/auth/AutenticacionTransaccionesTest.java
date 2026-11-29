@@ -21,6 +21,7 @@ class AutenticacionTransaccionesTest {
         var caregiver = dia_facil.backend.persistence.entity.Cuidador.crear(EMAIL, "Grecia");
         org.springframework.test.util.ReflectionTestUtils.setField(caregiver, "idCuidador", 3);
         when(f.cuidadores.findByEmail(EMAIL)).thenReturn(java.util.Optional.of(caregiver));
+        when(f.cuidadores.bloquearParaCrearPerfil(3)).thenReturn(java.util.Optional.of(caregiver));
         var sessions = mock(SesionCuidadorService.class);
         doThrow(new IllegalStateException("Sesiones no disponibles")).when(sessions).emitir(any());
         org.springframework.test.util.ReflectionTestUtils.setField(f.servicio, "sesiones", sessions);

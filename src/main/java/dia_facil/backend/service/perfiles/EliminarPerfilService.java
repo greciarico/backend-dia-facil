@@ -34,6 +34,13 @@ public class EliminarPerfilService {
     public void eliminar(Integer propietario, Integer id) {
         cuidadores.bloquearParaCrearPerfil(propietario).orElseThrow(() -> new SesionInvalidada(false));
         var perfil = perfiles.bloquear(id, propietario, EstadoPerfil.ACTIVO).orElseThrow(RechazoPerfil::noEncontrado);
+        eliminarBloqueado(perfil);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void eliminarBloqueado(dia_facil.backend.persistence.entity.PerfilUsuario perfil) {
+        var id = perfil.getIdPerfilUsuario();
+        var propietario = perfil.getIdCuidador();
         FotosPerfilService.programarRetirada(em, perfil.getFotoReferencia(), null, entorno, Destino.PERSONAS);
 
         sql.update("""
