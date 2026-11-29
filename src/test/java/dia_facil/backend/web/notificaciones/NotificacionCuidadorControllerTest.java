@@ -25,6 +25,9 @@ class NotificacionCuidadorControllerTest {
   var n=new NotificacionCuidadorService.Notificacion(1,"AYUDA_GENERAL","Ayuda","Grecia necesita tu ayuda",OffsetDateTime.parse("2026-11-01T07:00:00-05:00"),true,"Grecia",null,1,null);when(service.leer(principal,1)).thenReturn(n);
   mvc.perform(put("/api/notificaciones/1/leida").header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$.leida").value(true));verify(service).listar(principal,"TODAS",null);verify(service).leer(principal,1);
  }
- @Test void sinSesionNoAccede() throws Exception {mvc.perform(get("/api/notificaciones")).andExpect(status().isUnauthorized());verifyNoInteractions(service);}
+  @Test void conteoNoLeidasAutorizadoYSinCache() throws Exception {auth();when(service.contarNoLeidas(principal)).thenReturn(new NotificacionCuidadorService.Conteo(3));
+   mvc.perform(get("/api/notificaciones/no-leidas").header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$.noLeidas").value(3)).andExpect(header().string("Cache-Control","no-store"));verify(service).contarNoLeidas(principal);
+  }
+  @Test void sinSesionNoAccede() throws Exception {mvc.perform(get("/api/notificaciones")).andExpect(status().isUnauthorized());mvc.perform(get("/api/notificaciones/no-leidas")).andExpect(status().isUnauthorized());verifyNoInteractions(service);}
  @Test void metodosNoAutorizadosPermanecenCerrados() throws Exception {auth();mvc.perform(post("/api/notificaciones").header("Authorization","Bearer "+token)).andExpect(status().isForbidden());verifyNoInteractions(service);}
 }
