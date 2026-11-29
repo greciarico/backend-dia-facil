@@ -34,6 +34,10 @@ GET /api/notificaciones?categoria=TODAS|AYUDA|SISTEMA&cursor=...
 
 Categoria por defecto TODAS. Respuesta exacta {notificaciones: Notificacion[], siguienteCursor: string|null}. Pagina de hasta 20 elementos, orden fechaCreacion DESC, idNotificacion DESC. Cursor opaco ligado a cuidador y categoria: enviarlo sin alteraciones y descartarlo al cambiar filtro. Cursor/categoria invalidos: 400 SOLICITUD_INVALIDA.
 
+GET /api/notificaciones/no-leidas
+
+Respuesta exacta {"noLeidas": n}. Cuenta directamente en base de datos las notificaciones propias con leida=false, sin filtro por tipo: incluye AYUDA_GENERAL, AYUDA_CONTEXTUAL y ACTIVIDAD_COMPLETADA. No pagina, no consulta el historial completo y no modifica el estado. Requiere sesion de cuidador; sin sesion 401. Cache-Control: no-store.
+
 GET /api/notificaciones/{id}
 PUT /api/notificaciones/{id}/leida (sin body)
 

@@ -104,9 +104,10 @@ class AyudaNotificacionesMySqlTest {
                     var clock=at(dbNow);
                     var help=proxy(new SolicitudAyudaService(em,access,clock),tm);
                     var guide=proxy(new EjecucionUsuarioService(em,access,clock),tm);
-                    var notifications=proxy(new NotificacionCuidadorService(em),tm);
-                    var carer=new SesionCuidadorService.Identidad(1L,new SesionCuidadorService.CuidadorResumen(ids.get(0),"Test",null));
-                    Supplier<Long> helps=()->tx.execute(s->em.createQuery("select count(s) from SolicitudAyuda s where s.perfilUsuario.idPerfilUsuario=:id",Long.class).setParameter("id",ids.get(1)).getSingleResult());
+                     var notifications=proxy(new NotificacionCuidadorService(em),tm);
+                     var carer=new SesionCuidadorService.Identidad(1L,new SesionCuidadorService.CuidadorResumen(ids.get(0),"Test",null));
+                     assertEquals(0,notifications.contarNoLeidas(carer).noLeidas());
+                     Supplier<Long> helps=()->tx.execute(s->em.createQuery("select count(s) from SolicitudAyuda s where s.perfilUsuario.idPerfilUsuario=:id",Long.class).setParameter("id",ids.get(1)).getSingleResult());
                     Supplier<Long> notices=()->tx.execute(s->em.createQuery("select count(n) from NotificacionCuidador n where n.perfilUsuario.idPerfilUsuario=:id",Long.class).setParameter("id",ids.get(1)).getSingleResult());
                     String first=key();
                     var same=parallel(()->help.crear(user,general(first)),()->help.crear(user2,general(first)));
@@ -125,7 +126,7 @@ class AyudaNotificacionesMySqlTest {
                     Callable<Integer> sendA=()->{try{boundary.crear(user,general(key()));return 201;}catch(RechazoAyuda e){return e.status();}};
                     Callable<Integer> sendB=()->{try{boundary.crear(user2,general(key()));return 201;}catch(RechazoAyuda e){return e.status();}};
                     assertEquals(List.of(201,429),parallel(sendA,sendB).stream().sorted().toList());
-                    assertEquals(2L,helps.get());assertEquals(2L,notices.get());
+                     assertEquals(2L,helps.get());assertEquals(2L,notices.get());assertEquals(2,notifications.contarNoLeidas(carer).noLeidas());
 
                     var initial=guide.iniciar(user,ids.get(2),dbNow.toLocalDate());
                     var context=new SolicitudAyudaService.Peticion(key(),ids.get(2),initial.idEjecucion(),ids.get(3));
@@ -139,7 +140,7 @@ class AyudaNotificacionesMySqlTest {
                     long preFinish=notices.get();
                     parallel(()->guide.finalizarGuiada(user,ids.get(2),initial.idEjecucion(),ids.get(4)),
                         ()->guide.finalizarGuiada(user2,ids.get(2),initial.idEjecucion(),ids.get(4)));
-                    assertEquals(preFinish+1,notices.get(),"Exactly one completion event");
+                     assertEquals(preFinish+1,notices.get(),"Exactly one completion event");assertEquals(notices.get().intValue(),notifications.contarNoLeidas(carer).noLeidas());
                     assertEquals(requested.idSolicitudAyuda(),help.crear(user,context).idSolicitudAyuda(),"Retry survives completed context");
                     assertEquals(409,assertThrows(RechazoAyuda.class,()->help.crear(user,new SolicitudAyudaService.Peticion(key(),ids.get(2),initial.idEjecucion(),ids.get(3)))).status());
 
@@ -170,10 +171,11 @@ class AyudaNotificacionesMySqlTest {
                     assertEquals(400,assertThrows(RechazoAyuda.class,()->notifications.listar(carer,"AYUDA",page.siguienteCursor())).status());
                     int readId=page.notificaciones().getFirst().idNotificacion();
                     assertTrue(notifications.leer(carer,readId).leida());assertTrue(notifications.leer(carer,readId).leida());
-                    assertTrue(notifications.consultar(carer,readId).leida());
-                    var other=new SesionCuidadorService.Identidad(2L,new SesionCuidadorService.CuidadorResumen(-1,"Other",null));
+                     assertTrue(notifications.consultar(carer,readId).leida());
+                     assertEquals(notices.get().intValue()-1,notifications.contarNoLeidas(carer).noLeidas());
+                     var other=new SesionCuidadorService.Identidad(2L,new SesionCuidadorService.CuidadorResumen(-1,"Other",null));
                     assertEquals(404,assertThrows(RechazoAyuda.class,()->notifications.leer(other,readId)).status());
-                    assertTrue(notifications.listar(other,"TODAS",null).notificaciones().isEmpty());
+                     assertTrue(notifications.listar(other,"TODAS",null).notificaciones().isEmpty());assertEquals(0,notifications.contarNoLeidas(other).noLeidas());
                 } finally {
                     tx.executeWithoutResult(s->em.createQuery("delete from Cuidador c where c.idCuidador=:id").setParameter("id",ids.getFirst()).executeUpdate());
                 }
