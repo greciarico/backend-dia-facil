@@ -16,6 +16,7 @@ public class NotificacionCuidadorService {
     public NotificacionCuidadorService(EntityManager em){this.em=em;}
     public record Notificacion(Integer idNotificacion,String tipo,String titulo,String mensaje,java.time.OffsetDateTime fechaCreacion,boolean leida,String nombrePerfil,String codigoIcono,Integer idSolicitudAyuda,Integer idEjecucion){}
     public record Listado(List<Notificacion> notificaciones,String siguienteCursor){}
+    public record Conteo(int noLeidas){}
     private record Cursor(Integer cuidador,String categoria,LocalDateTime fecha,int id){}
     @Transactional(readOnly=true)
     public Listado listar(Identidad principal,String categoria,String cursor){
@@ -30,6 +31,13 @@ public class NotificacionCuidadorService {
         var rows=q.getResultList(); var pagina=rows.subList(0,Math.min(PAGE_SIZE,rows.size()));
         String siguiente=null;if(rows.size()>PAGE_SIZE){var ultima=pagina.getLast();siguiente=codificar(new Cursor(cuidador,cat,ultima.getFechaCreacion(),ultima.getIdNotificacionCuidador()));}
         return new Listado(pagina.stream().map(this::dto).toList(),siguiente);
+    }
+    @Transactional(readOnly=true)
+    public Conteo contarNoLeidas(Identidad principal){
+        int cuidador=id(principal);
+        long total=em.createQuery("select count(n) from NotificacionCuidador n where n.perfilUsuario.cuidador.idCuidador=:cuidador and n.leida=false",Long.class)
+            .setParameter("cuidador",cuidador).getSingleResult();
+        return new Conteo((int)total);
     }
     @Transactional(readOnly=true)
     public Notificacion consultar(Identidad principal,Integer id){return dto(propia(principal,id));}
