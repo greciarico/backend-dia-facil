@@ -58,12 +58,18 @@ class CreacionActividadTransaccionesTest {
             .thenReturn(List.of(new ActividadResumen(9, "A", "07:00", "bread")));
         var servicio = new CreacionActividadTransaccionalService(perfiles, iconos, mock(PictogramaRepository.class),
             em, actividades, seguimiento);
-        var pasos = List.of(new CrearActividad.Paso("Uno", null));
+        var legado = Pictograma.crear("Local", "https://example.invalid/picto", "LOCAL");
+        @SuppressWarnings("unchecked")
+        jakarta.persistence.TypedQuery<Pictograma> imagen = mock(jakarta.persistence.TypedQuery.class, RETURNS_SELF);
+        when(em.createQuery(contains("join p.pictograma imagen"), eq(Pictograma.class))).thenReturn(imagen);
+        when(imagen.getResultList()).thenReturn(List.of(legado));
+        var pasos = List.of(new CrearActividad.Paso("Uno", null, 81), new CrearActividad.Paso("Dos", 123));
         var origen = new CrearActividad.Origen(9, original.getRevision());
 
         for (var fuente : Arrays.asList(null, origen)) {
             var conflicto = assertThrows(RechazoActividad.class, () -> servicio.crear(3, 12,
-                new CrearActividad("A", "07:00", "bread", pasos, fuente).validado(), Map.of()));
+                new CrearActividad("A", "07:00", "bread", fuente == null
+                    ? List.of(new CrearActividad.Paso("Uno", null)) : pasos, fuente).validado(), Map.of()));
             assertEquals("HORARIO_ACTIVIDAD_OCUPADO", conflicto.codigo());
             assertEquals("A", conflicto.actividadEnConflicto());
         }
@@ -72,6 +78,16 @@ class CreacionActividadTransaccionesTest {
         assertDoesNotThrow(() -> servicio.validarHorario(3, 13, null, "07:00"));
         assertThrows(RechazoActividad.class, () -> servicio.crear(3, 12,
             new CrearActividad("A", "08:00", "bread", pasos, new CrearActividad.Origen(9, original.getRevision() + 1)).validado(), Map.of()));
+        var solicitud = new CrearActividad("A", "08:00", "bread", pasos, origen).validado();
+        when(consulta.getResultList()).thenReturn(List.of());
+        assertEquals("ACTIVIDAD_NO_ENCONTRADA",
+            assertThrows(RechazoActividad.class, () -> servicio.crear(3, 12, solicitud, Map.of())).codigo());
+        when(consulta.getResultList()).thenReturn(List.of(original));
+        when(imagen.getResultList()).thenReturn(List.of());
+        assertEquals("PICTOGRAMA_INVALIDO",
+            assertThrows(RechazoActividad.class, () -> servicio.crear(3, 12, solicitud, Map.of())).codigo());
+        assertEquals("PICTOGRAMA_INVALIDO",
+            assertThrows(RechazoActividad.class, () -> new CrearActividad("A", "08:00", "bread", pasos).validado()).codigo());
         verify(em, never()).persist(any());
 
         var copia = org.mockito.ArgumentCaptor.forClass(Actividad.class);
@@ -79,12 +95,25 @@ class CreacionActividadTransaccionesTest {
             org.springframework.test.util.ReflectionTestUtils.setField((Object) call.getArgument(0), "idActividad", 10);
             return null;
         }).when(em).persist(isA(Actividad.class));
-        var resultado = servicio.crear(3, 12, new CrearActividad("A", "08:00", "bread", pasos, origen).validado(), Map.of());
+        when(imagen.getResultList()).thenReturn(List.of(legado));
+        var resultado = servicio.crear(3, 12, solicitud, Map.of(123, PictogramaArasaac.de(123, "Oficial")));
         verify(em).persist(copia.capture());
         assertNotSame(original, copia.getValue());
         assertEquals(10, resultado.idActividad());
         assertEquals(java.time.LocalTime.of(7, 0), original.getHora());
         verify(consulta, atLeastOnce()).setParameter("perfil", 12);
-        verify(seguimiento).guardar(same(copia.getValue()), anyList());
+        verify(imagen, atLeastOnce()).setParameter("actividad", original);
+        verify(imagen, atLeastOnce()).setParameter("revision", origen.revision());
+        verify(imagen, atLeastOnce()).setParameter("id", 81);
+        var pasosNuevos = org.mockito.ArgumentCaptor.forClass(PasoActividad.class);
+        verify(em, times(2)).persist(pasosNuevos.capture());
+        var guardados = pasosNuevos.getAllValues();
+        assertEquals(List.of(1, 2), guardados.stream().map(PasoActividad::getOrden).toList());
+        assertTrue(guardados.stream().allMatch(p -> p.getActividad() == copia.getValue()));
+        assertTrue(guardados.stream().allMatch(p -> p.getIdPasoActividad() == null));
+        assertSame(legado, guardados.getFirst().getPictograma());
+        assertEquals(123, guardados.getLast().getPictograma().getIdArasaac());
+        verify(em, never()).persist(same(legado));
+        verify(seguimiento).guardar(copia.getValue(), guardados);
     }
 }

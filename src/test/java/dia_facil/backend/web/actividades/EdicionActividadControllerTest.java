@@ -41,6 +41,11 @@ class EdicionActividadControllerTest {
             .andExpect(jsonPath("$.estadoHoy").value("EN_PROGRESO"));
         when(service.editar(eq(3), eq(12), eq(7), any())).thenThrow(new RechazoActividad("ACTIVIDAD_MODIFICADA", "Cambió.", null));
         mvc.perform(solicitud()).andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("ACTIVIDAD_MODIFICADA"));
+        when(service.editar(eq(3), eq(12), eq(7), any())).thenThrow(RechazoActividad.horario("Otra actividad"));
+        mvc.perform(solicitud()).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.codigo").value("HORARIO_ACTIVIDAD_OCUPADO"))
+            .andExpect(jsonPath("$.actividadEnConflicto").value("Otra actividad"))
+            .andExpect(jsonPath("$.errores[0].campo").value("hora"));
         when(service.consultar(3, 12, 7)).thenThrow(RechazoActividad.noEncontrada());
         mvc.perform(get(URL).header("Authorization", "Bearer " + ACCESS)).andExpect(status().isNotFound());
     }

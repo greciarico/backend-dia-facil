@@ -107,6 +107,12 @@ class CreacionActividadMySqlTest {
                 assertEquals(10L, activas);
                 var edicion = new EdicionActividadService(em, profiles, icons, service, transacciones, manager,
                     java.time.Clock.system(java.time.ZoneId.of("America/Lima")), mock(RegistroSeguimiento.class));
+                var ocupada = new EdicionActividadService.Entrada(1, "En conflicto", "08:00", code,
+                    List.of(new EdicionActividadService.PasoEntrada("Paso editado", null, null)));
+                var conflicto = assertThrows(RechazoActividad.class,
+                    () -> edicion.editar(ids.get(0), ids.get(1), primera.idActividad(), ocupada));
+                assertEquals("HORARIO_ACTIVIDAD_OCUPADO", conflicto.codigo());
+                assertEquals("07:00", edicion.consultar(ids.get(0), ids.get(1), primera.idActividad()).hora());
                 var empezarEdicion = new CountDownLatch(1);
                 java.util.function.Function<String, Callable<String>> editar = nombre -> () -> {
                     assertTrue(empezarEdicion.await(10, TimeUnit.SECONDS));
