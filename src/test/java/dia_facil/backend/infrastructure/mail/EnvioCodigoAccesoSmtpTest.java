@@ -34,7 +34,7 @@ class EnvioCodigoAccesoSmtpTest {
         new EnvioCodigoAccesoSmtp(sender, FROM, "smtp.example.com").enviar(TO, "000123");
         mensaje.saveChanges();
 
-        assertEquals("Tu código de acceso a DiaFacil", mensaje.getSubject());
+        assertEquals("Tu código de acceso a DiaFácil", mensaje.getSubject());
         assertFalse(mensaje.getSubject().contains("000123"));
         var remitente = (InternetAddress) mensaje.getFrom()[0];
         assertEquals(FROM, remitente.getAddress());
@@ -45,7 +45,7 @@ class EnvioCodigoAccesoSmtpTest {
         assertNull(mensaje.getRecipients(Message.RecipientType.BCC));
         assertTrue(mensaje.isMimeType("text/plain"));
         assertTrue(mensaje.getContentType().toLowerCase(java.util.Locale.ROOT).contains("charset=utf-8"));
-        assertEquals("Tu código de acceso es:\n\n000123\n\n"
+        assertEquals("Tu código de acceso a DiaFácil es:\n\n000123\n\n"
             + "Este código vence 10 minutos después de solicitarlo.\nNo compartas este código.\n\n"
             + "Si no solicitaste este correo, puedes ignorarlo.\n", mensaje.getContent());
         verify(sender, times(1)).send(mensaje);
