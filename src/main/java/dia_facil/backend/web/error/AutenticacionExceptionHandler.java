@@ -37,11 +37,12 @@ public class AutenticacionExceptionHandler extends ResponseEntityExceptionHandle
     public ResponseEntity<ProblemDetail> actividadInvalida(dia_facil.backend.service.actividades.RechazoActividad error, HttpServletRequest request) {
         int status = switch(error.codigo()) {
             case "ACTIVIDAD_NO_ENCONTRADA" -> 404;
-            case "CONFLICTO_CREACION", "LIMITE_ACTIVIDADES_ALCANZADO", "ACTIVIDAD_MODIFICADA" -> 409;
+            case "CONFLICTO_CREACION", "LIMITE_ACTIVIDADES_ALCANZADO", "ACTIVIDAD_MODIFICADA", "HORARIO_ACTIVIDAD_OCUPADO" -> 409;
             default -> 400;
         };
         var problema = ProblemasHttp.crear(status,
             error.codigo(), error.getMessage(), request.getRequestURI());
+        if (error.actividadEnConflicto() != null) problema.setProperty("actividadEnConflicto", error.actividadEnConflicto());
         if (error.campo() != null) problema.setProperty("errores", java.util.List.of(Map.of("campo", error.campo(), "mensaje", error.getMessage())));
         return ProblemasHttp.respuesta(problema);
     }

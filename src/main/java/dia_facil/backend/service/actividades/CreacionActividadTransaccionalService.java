@@ -28,6 +28,8 @@ public class CreacionActividadTransaccionalService {
             .orElseThrow(RechazoPerfil::noEncontrado);
         if (actividades.countByPerfilUsuario_IdPerfilUsuarioAndEstado(perfilId, EstadoActividad.ACTIVA)
                 >= LimitesActividad.MAXIMO_ACTIVIDADES_ACTIVAS) throw RechazoActividad.limite();
+        var imagenesOriginales = imagenesOriginales(perfilId, datos);
+        validarHorario(cuidador, perfilId, null, datos.hora());
         var icono = iconos.findByCodigo(datos.codigoIcono()).orElseThrow(RechazoActividad::icono);
         var locales = resolverLocales(datos, metadata);
         var actividad = Actividad.crear(perfil, datos.nombre(), datos.horaLocal(), icono);
@@ -36,13 +38,47 @@ public class CreacionActividadTransaccionalService {
         var pasos = new ArrayList<PasoActividad>();
         for (int i = 0; i < datos.pasos().size(); i++) {
             var paso = datos.pasos().get(i);
-            var entidad = PasoActividad.crear(actividad, i + 1, paso.descripcion(), locales.get(paso.idArasaac()));
+            var entidad = PasoActividad.crear(actividad, i + 1, paso.descripcion(), paso.conservarPictogramaDePaso() == null
+                ? locales.get(paso.idArasaac()) : imagenesOriginales.get(paso.conservarPictogramaDePaso()));
             em.persist(entidad);
             pasos.add(entidad);
         }
         em.flush();
         seguimiento.guardar(actividad, pasos);
         return new ActividadResumen(actividad.getIdActividad(), actividad.getNombre(), datos.hora(), icono.getCodigo());
+    }
+
+    private Map<Integer, Pictograma> imagenesOriginales(Integer perfilId, CrearActividad datos) {
+        var origen = datos.origen();
+        if (origen == null) return Map.of();
+        var actividad = em.createQuery("""
+            select a from Actividad a where a.idActividad=:id and a.perfilUsuario.idPerfilUsuario=:perfil
+            and a.estado=:estado
+            """, Actividad.class).setParameter("id", origen.idActividad()).setParameter("perfil", perfilId)
+            .setParameter("estado", EstadoActividad.ACTIVA).setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+            .getResultList().stream().findFirst().orElseThrow(RechazoActividad::noEncontrada);
+        if (actividad.getRevision() != origen.revision())
+            throw new RechazoActividad("ACTIVIDAD_MODIFICADA", "La actividad original cambió.", null);
+        var imagenes = new HashMap<Integer, Pictograma>();
+        for (var paso : datos.pasos()) {
+            var id = paso.conservarPictogramaDePaso();
+            if (id == null || imagenes.containsKey(id)) continue;
+            var imagen = em.createQuery("""
+                select imagen from PasoActividad p join p.pictograma imagen where p.idPasoActividad=:id
+                and p.actividad=:actividad and p.revision=:revision and p.activo=true
+                and imagen.idArasaac is null
+                """, Pictograma.class).setParameter("id", id).setParameter("actividad", actividad)
+                .setParameter("revision", origen.revision()).getResultList().stream().findFirst()
+                .orElseThrow(RechazoActividad::pictograma);
+            imagenes.put(id, imagen);
+        }
+        return imagenes;
+    }
+
+    void validarHorario(Integer cuidador, Integer perfil, Integer excluir, String hora) {
+        actividades.consultar(perfil, cuidador, EstadoPerfil.ACTIVO, EstadoActividad.ACTIVA).stream()
+            .filter(a -> !Objects.equals(a.idActividad(), excluir) && hora.equals(a.hora()))
+            .findFirst().ifPresent(a -> { throw RechazoActividad.horario(a.nombre()); });
     }
 
     Map<Integer, Pictograma> resolverLocales(CrearActividad datos, Map<Integer, PictogramaArasaac> metadata) {

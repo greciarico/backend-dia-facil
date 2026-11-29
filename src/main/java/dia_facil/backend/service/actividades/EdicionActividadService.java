@@ -67,6 +67,7 @@ public class EdicionActividadService {
                     if (actividad.getEstado() != EstadoActividad.ACTIVA) throw RechazoActividad.noEncontrada();
                     if (actividad.getRevision() != entrada.revision())
                         throw new RechazoActividad("ACTIVIDAD_MODIFICADA", "La actividad cambió en otra sesión.", null);
+                    pasos.validarHorario(cuidador, perfil, id, datos.hora());
                     return guardar(actividad, datos, entrada.pasos(), metadata);
                 });
             } catch (RuntimeException error) {
