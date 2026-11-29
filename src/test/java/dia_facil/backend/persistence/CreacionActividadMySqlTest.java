@@ -62,16 +62,25 @@ class CreacionActividadMySqlTest {
                 var transacciones = proxied(new CreacionActividadTransaccionalService(profiles,icons,pictos,em,actividades,mock(RegistroSeguimiento.class)),manager);
                 var service=new CrearActividadService(new PerfilUsuarioService(profiles),icons,pictos,remote,transacciones);
                 var start=new CountDownLatch(1);
-                Callable<ActividadResumen> create=()->{assertTrue(start.await(10,TimeUnit.SECONDS));return service.crear(ids.get(0),ids.get(1),data);};
+                Callable<Object> create = () -> {
+                    assertTrue(start.await(10, TimeUnit.SECONDS));
+                    try { return service.crear(ids.get(0), ids.get(1), data); }
+                    catch (RechazoActividad error) { return error.codigo(); }
+                };
                 var a=pool.submit(create);var b=pool.submit(create);start.countDown();
-                var primera = a.get(30,TimeUnit.SECONDS);
-                var segunda = b.get(30,TimeUnit.SECONDS);
+                var resultadoA = a.get(30, TimeUnit.SECONDS);
+                var resultadoB = b.get(30, TimeUnit.SECONDS);
+                assertTrue((resultadoA instanceof ActividadResumen) != (resultadoB instanceof ActividadResumen));
+                var primera = resultadoA instanceof ActividadResumen creada ? creada : (ActividadResumen) resultadoB;
+                assertEquals("HORARIO_ACTIVIDAD_OCUPADO", resultadoA == primera ? resultadoB : resultadoA);
+                var segunda = service.crear(ids.get(0), ids.get(1), new CrearActividad("Test", "08:00", code, data.pasos()));
                 assertNotEquals(primera.idActividad(),segunda.idActividad());
                 assertEquals(1,pictos.findByIdArasaacIn(List.of(arasaac)).size());
                 long activities=tx.execute(status->em.createQuery("select count(a) from Actividad a where a.perfilUsuario.idPerfilUsuario=:p",Long.class).setParameter("p",ids.get(1)).getSingleResult());
                 long steps=tx.execute(status->em.createQuery("select count(p) from PasoActividad p where p.actividad.perfilUsuario.idPerfilUsuario=:p",Long.class).setParameter("p",ids.get(1)).getSingleResult());
                 assertEquals(2L,activities);assertEquals(4L,steps);
-                for (int i = 0; i < 7; i++) service.crear(ids.get(0), ids.get(1), data);
+                for (int i = 0; i < 7; i++) service.crear(ids.get(0), ids.get(1),
+                    new CrearActividad("Test", "10:0" + i, code, data.pasos()));
                 tx.executeWithoutResult(status -> {
                     var perfil = em.find(PerfilUsuario.class, ids.get(1));
                     var icono = em.find(IconoActividad.class, ids.get(2));
@@ -84,7 +93,7 @@ class CreacionActividadMySqlTest {
                 Callable<String> compete = () -> {
                     ready.countDown();
                     assertTrue(race.await(10, TimeUnit.SECONDS));
-                    try { create.call(); return "CREADA"; }
+                    try { service.crear(ids.get(0), ids.get(1), new CrearActividad("Test", "12:00", code, data.pasos())); return "CREADA"; }
                     catch (RechazoActividad error) { return error.codigo(); }
                 };
                 var first = pool.submit(compete);
@@ -98,6 +107,12 @@ class CreacionActividadMySqlTest {
                 assertEquals(10L, activas);
                 var edicion = new EdicionActividadService(em, profiles, icons, service, transacciones, manager,
                     java.time.Clock.system(java.time.ZoneId.of("America/Lima")), mock(RegistroSeguimiento.class));
+                var ocupada = new EdicionActividadService.Entrada(1, "En conflicto", "08:00", code,
+                    List.of(new EdicionActividadService.PasoEntrada("Paso editado", null, null)));
+                var conflicto = assertThrows(RechazoActividad.class,
+                    () -> edicion.editar(ids.get(0), ids.get(1), primera.idActividad(), ocupada));
+                assertEquals("HORARIO_ACTIVIDAD_OCUPADO", conflicto.codigo());
+                assertEquals("07:00", edicion.consultar(ids.get(0), ids.get(1), primera.idActividad()).hora());
                 var empezarEdicion = new CountDownLatch(1);
                 java.util.function.Function<String, Callable<String>> editar = nombre -> () -> {
                     assertTrue(empezarEdicion.await(10, TimeUnit.SECONDS));

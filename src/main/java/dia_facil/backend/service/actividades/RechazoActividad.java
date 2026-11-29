@@ -3,7 +3,21 @@ package dia_facil.backend.service.actividades;
 public class RechazoActividad extends RuntimeException {
     private final String codigo;
     private final String campo;
-    public RechazoActividad(String codigo, String mensaje, String campo) { super(mensaje); this.codigo = codigo; this.campo = campo; }
+    private final String actividadEnConflicto;
+    public RechazoActividad(String codigo, String mensaje, String campo) {
+        this(codigo, mensaje, campo, null);
+    }
+    private RechazoActividad(String codigo, String mensaje, String campo, String actividadEnConflicto) {
+        super(mensaje);
+        this.codigo = codigo;
+        this.campo = campo;
+        this.actividadEnConflicto = actividadEnConflicto;
+    }
+    public String actividadEnConflicto() { return actividadEnConflicto; }
+    public static RechazoActividad horario(String nombre) {
+        return new RechazoActividad("HORARIO_ACTIVIDAD_OCUPADO",
+            "Ya tienes programada la actividad “" + nombre + "” a esta hora. Selecciona otro horario", "hora", nombre);
+    }
     public String codigo() { return codigo; }
     public String campo() { return campo; }
     public static RechazoActividad noEncontrada() { return new RechazoActividad("ACTIVIDAD_NO_ENCONTRADA", "Esta actividad no está disponible.", null); }
